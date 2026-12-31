@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpsRoute — MultiHopper Treasury & Payroll Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d10;
+      --panel: #13171d;
+      --border: #252c36;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3fb950;
+      --warn: #d29922;
+      --danger: #f85149;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { font-weight: 700; letter-spacing: -0.02em; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+    }
+    .badge.ok { color: var(--accent); border-color: rgba(63,185,80,.4); }
+    .badge.warn { color: var(--warn); border-color: rgba(210,153,34,.4); }
+    main {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .full { grid-column: 1 / -1; }
+    h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0e1116;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .inline { display: flex; gap: 8px; align-items: flex-end; }
+    .inline > :first-child { flex: 1; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+    button {
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: 1px solid rgba(63,185,80,.5);
+      background: rgba(63,185,80,.15);
+      color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      border-color: var(--border);
+      background: transparent;
+      color: var(--text);
+    }
+    button:hover { filter: brightness(1.15); }
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+    .stats.three { grid-template-columns: repeat(3, 1fr); }
+    @media (max-width: 600px) { .stats.three { grid-template-columns: 1fr 1fr; } }
+    .stat {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: #0e1116;
+    }
+    .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-family: var(--mono); font-size: 16px; margin-top: 2px; word-break: break-all; }
+    pre {
+      margin: 12px 0 0;
+      padding: 12px;
+      background: #0e1116;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      max-height: 260px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+    .check input { width: auto; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .file-label {
+      display: inline-block;
+      margin-top: 0;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .file-label:hover { color: var(--text); border-color: var(--muted); }
+    #csvFile { display: none; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <span class="brand">OpsRoute</span>
+      <span class="badge">MultiHopper Multi-Send + Compliance Routing</span>
+    </div>
+    <div id="status-badges">
+      <span class="badge">loading...</span>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>Batch Payout Builder (Single or Multi-Send up to 20)</h2>
+      <div class="inline">
+        <div>
+          <label for="sourceOwner">Source Owner Wallet (optional for quick fee estimate)</label>
+          <input id="sourceOwner" placeholder="Treasury pubkey" />
+        </div>
+        <button id="btn-phantom" class="secondary" type="button">Connect Phantom</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="tokenMint">Token Mint</label>
+          <select id="tokenMint">
+            <option value="So11111111111111111111111111111111111111112|9">WSOL (9 dec)</option>
+            <option value="4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU|6">USDC Devnet (6 dec)</option>
+            <option value="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v|6">USDC Mainnet (6 dec)</option>
+          </select>
+        </div>
+        <div>
+          <label for="quickAmount">Quick Estimate Amount (atomic units)</label>
+          <input id="quickAmount" value="500000000" placeholder="500000000 = 0.5 WSOL" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="hops">Standard Hops (3–10, if no custom route)</label>
+          <input id="hops" type="number" min="3" max="10" value="3" />
+        </div>
+        <div>
+          <label for="externalId">External Batch ID</label>
+          <input id="externalId" value="opsroute-payroll-001" />
+        </div>
+      </div>
+
+      <label for="recipients">Recipients (one per line: <code>wallet,amountRaw</code> — leave blank for quick estimate)</label>
+      <textarea id="recipients" placeholder="RecipientWallet1,500000000&#10;RecipientWallet2,250000000"></textarea>
+
+      <label for="customHops">Optional Custom Hop Wallets (comma-separated) or leave blank</label>
+      <input id="customHops" placeholder="HopWalletA,HopWalletB" />
+
+      <div class="actions">
+        <button id="btn-estimate" type="button">Estimate Fees</button>
+        <button id="btn-create" class="secondary" type="button">Create Transfer Quote</button>
+        <label class="file-label" for="csvFile">Import CSV</label>
+        <input id="csvFile" type="file" accept=".csv,.txt" />
+      </div>
+
+      <div class="hint">CSV format: <code>wallet,amountRaw</code> (up to 20 rows, optional header line ignored).</div>
+
+      <div class="stats three hidden" id="fee-cards">
+        <div class="stat"><div class="k">Tier / Fee</div><div class="v" id="f-tier">—</div></div>
+        <div class="stat"><div class="k">Est. USD</div><div class="v" id="f-usd">—</div></div>
+        <div class="stat"><div class="k">Integrator (0.25%)</div><div class="v" id="f-share">—</div></div>
+        <div class="stat"><div class="k">Hop Flat Fee</div><div class="v" id="f-flat">—</div></div>
+        <div class="stat"><div class="k">TRM Screening</div><div class="v" id="f-screen">—</div></div>
+        <div class="stat"><div class="k">Refundable Rent</div><div class="v" id="f-rent">—</div></div>
+      </div>
+
+      <pre id="payout-output">Ready. Click "Estimate Fees" for a live MultiHopper fee quote (0.5 WSOL default), or add wallets to create a transfer quote.</pre>
+    </section>
+
+    <section>
+      <h2>Challenge ROI &amp; Pool Calculator</h2>
+      <label for="myVolume">Your Qualifying Volume (USD)</label>
+      <input id="myVolume" type="number" step="50000" value="250000" />
+
+      <label for="top3Volume">Top 3 Combined Volume (USD)</label>
+      <input id="top3Volume" type="number" step="100000" value="1500000" />
+
+      <label for="aggVolume">Total Aggregate Volume Across All Entries (USD)</label>
+      <input id="aggVolume" type="number" step="200000" value="4000000" />
+
+      <label class="check">
+        <input id="inTop3" type="checkbox" checked />
+        Assume Top 3 Finish
+      </label>
+      <label class="check">
+        <input id="strictDraft" type="checkbox" />
+        Apply Draft Term ($0 pool if aggregate &lt; $2M)
+      </label>
+
+      <div class="stats" id="roi-stats">
+        <div class="stat"><div class="k">Qualifies (&ge; $100k)</div><div class="v" id="s-qual">—</div></div>
+        <div class="stat"><div class="k">Funded Pool</div><div class="v" id="s-pool">—</div></div>
+        <div class="stat"><div class="k">Rev Share (0.25%)</div><div class="v" id="s-rev">—</div></div>
+        <div class="stat"><div class="k">Est. Prize</div><div class="v" id="s-prize">—</div></div>
+        <div class="stat"><div class="k">Total Gross</div><div class="v" id="s-total">—</div></div>
+        <div class="stat"><div class="k">Effective Yield</div><div class="v" id="s-bps">—</div></div>
+      </div>
+
+      <pre id="roi-note">Formula: qualifyingVolume = MH fees / 0.0025 · pool = floor(agg / 400k) * $1k (cap $50k at $20M). Hops &amp; Multi-Send splits count principal once.</pre>
+    </section>
+
+    <section class="full">
+      <h2>Transfer Status &amp; Webhook Monitor</h2>
+      <div class="row">
+        <div>
+          <div class="inline">
+            <div>
+              <label for="lookupId">Transfer ID Lookup</label>
+              <input id="lookupId" placeholder="tr_..." />
+            </div>
+            <button id="btn-lookup" class="secondary" type="button">Check Status</button>
+          </div>
+          <pre id="lookup-output">Enter a transfer ID to inspect status via GET /api/v1/transfers/:id.</pre>
+        </div>
+        <div>
+          <div class="actions" style="margin-top: 22px;">
+            <button id="btn-list-wh" class="secondary" type="button">List Registered Webhooks</button>
+            <button id="btn-recent-wh" class="secondary" type="button">Refresh Local Events</button>
+          </div>
+          <pre id="wh-output">Click a button above to inspect registered MultiHopper webhooks or recent HMAC-verified events.</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const fmtUsd = (n) => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const fmtSol = (lamports) => (Number(lamports || 0) / 1e9).toFixed(6) + ' SOL';
+
+    function makeBadge(text, cls = '') {
+      const span = document.createElement('span');
+      span.className = cls ? `badge ${cls}` : 'badge';
+      span.textContent = text;
+      return span;
+    }
+
+    async function loadHealth() {
+      const res = await fetch('/api/health');
+      const h = await res.json();
+      const wrap = document.getElementById('status-badges');
+      wrap.replaceChildren(
+        makeBadge(h.env),
+        makeBadge(`API key: ${h.apiKeyConfigured ? 'set' : 'missing'}`, h.apiKeyConfigured ? 'ok' : 'warn'),
+        makeBadge(`Webhook: ${h.webhookSecretConfigured ? 'armed' : 'unset'}`, h.webhookSecretConfigured ? 'ok' : 'warn'),
+      );
+
+      const sel = document.getElementById('tokenMint');
+      if (h.env === 'mainnet') {
+        sel.value = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v|6';
+        document.getElementById('quickAmount').value = '100000000';
+      } else {
+        sel.value = 'So11111111111111111111111111111111111111112|9';
+      }
+
+      const srcInput = document.getElementById('sourceOwner');
+      if (!srcInput.value && h.sourceWalletPubkey) {
+        srcInput.value = h.sourceWalletPubkey;
+      }
+    }
+
+    async function connectPhantom() {
+      const out = document.getElementById('payout-output');
+      try {
+        const provider = window.phantom?.solana || window.solana;
+        if (!provider || !provider.isPhantom) {
+          out.textContent = 'Phantom extension not detected in this browser. Paste your public wallet address manually.';
+          return;
+        }
+        const resp = await provider.connect();
+        document.getElementById('sourceOwner').value = resp.publicKey.toString();
+        out.textContent = `Connected Phantom wallet: ${resp.publicKey.toString()}`;
+      } catch (err) {
+        out.textContent = 'Phantom connect cancelled/failed: ' + err.message;
+      }
+    }
+
+    function importCsv(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = String(reader.result || '')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const rows = [];
+        for (const line of lines) {
+          const parts = line.split(',').map((s) => s.trim());
+          if (parts.length < 2) continue;
+          if (/^\d+$/.test(parts[1])) rows.push(`${parts[0]},${parts[1]}`);
+        }
+        document.getElementById('recipients').value = rows.join('\n');
+        document.getElementById('payout-output').textContent =
+          `Imported ${rows.length} recipient row(s) from ${file.name}.`;
+      };
+      reader.readAsText(file);
+    }
+
+    function buildPayload({ forEstimate = false } = {}) {
+      const [tokenMint, decStr] = document.getElementById('tokenMint').value.split('|');
+      const tokenDecimals = Number(decStr);
+      const sourceOwner = document.getElementById('sourceOwner').value.trim();
+      const hops = Number(document.getElementById('hops').value || 3);
+      const externalId = document.getElementById('externalId').value.trim();
+      const customHops = document.getElementById('customHops').value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const lines = document.getElementById('recipients').value
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (forEstimate && lines.length === 0) {
+        const amountRaw = document.getElementById('quickAmount').value.trim();
+        const payload = { tokenMint, tokenDecimals, amountRaw };
+        if (customHops.length > 0) {
+          payload.route = { hops: customHops.map((wallet) => ({ wallet, waitSeconds: 0 })) };
+        } else {
+          payload.hops = hops;
+        }
+        return payload;
+      }
+
+      const entries = lines.map((line) => {
+        const [wallet, amountRaw] = line.split(',').map((s) => s.trim());
+        return { wallet, amountRaw };
+      });
+      const total = entries.reduce((acc, e) => acc + BigInt(e.amountRaw || '0'), 0n);
+
+      const payload = {
+        sourceOwner,
+        tokenMint,
+        tokenDecimals,
+        amountRaw: total.toString(),
+        externalId: externalId || undefined,
+      };
+
+      if (entries.length === 1) {
+        payload.recipientWallet = entries[0].wallet;
+      } else {
+        payload.destinations = entries;
+        payload.destinationCount = entries.length;
+      }
+
+      if (customHops.length > 0) {
+        payload.route = { hops: customHops.map((wallet) => ({ wallet, waitSeconds: 0 })) };
+      } else {
+        payload.hops = hops;
+      }
+      return payload;
+    }
+
+    function renderFeeCards(data) {
+      const wrap = document.getElementById('fee-cards');
+      if (!data || !data.tier) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      const b = data.sol?.breakdown || {};
+      document.getElementById('f-tier').textContent = `${data.tier} (${(Number(data.percentFeeBps || 0) / 100).toFixed(2)}%)`;
+      document.getElementById('f-usd').textContent = fmtUsd(data.usdEquivalent || 0);
+      document.getElementById('f-share').textContent = data.integratorPercentShare != null ? `${data.integratorPercentShare} raw` : '—';
+      document.getElementById('f-flat').textContent = fmtSol(data.totalFlatFeeLamports);
+      document.getElementById('f-screen').textContent = fmtSol(b.screeningFeeLamports);
+      document.getElementById('f-rent').textContent = fmtSol(data.sol?.refundableLamports);
+    }
+
+    async function callEndpoint(endpoint, { forEstimate = false } = {}) {
+      const out = document.getElementById('payout-output');
+      try {
+        const payload = buildPayload({ forEstimate });
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (forEstimate && res.ok) renderFeeCards(data);
+        out.textContent = JSON.stringify({ status: res.status, data }, null, 2);
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    }
+
+    async function refreshRoi() {
+      const qs = new URLSearchParams({
+        myVolume: document.getElementById('myVolume').value,
+        top3Volume: document.getElementById('top3Volume').value,
+        aggregateVolume: document.getElementById('aggVolume').value,
+        inTop3: document.getElementById('inTop3').checked,
+        strictDraft: document.getElementById('strictDraft').checked,
+      });
+      const res = await fetch('/api/roi?' + qs);
+      const { scenario } = await res.json();
+      document.getElementById('s-qual').textContent = scenario.qualifies ? 'YES' : 'NO';
+      document.getElementById('s-pool').textContent = fmtUsd(scenario.fundedPoolUsd);
+      document.getElementById('s-rev').textContent = fmtUsd(scenario.integratorRevenueUsd);
+      document.getElementById('s-prize').textContent = fmtUsd(scenario.estimatedPrizeUsd);
+      document.getElementById('s-total').textContent = fmtUsd(scenario.totalGrossUsd);
+      document.getElementById('s-bps').textContent = scenario.effectiveYieldBps.toFixed(1) + ' bps';
+    }
+
+    async function lookupTransfer() {
+      const id = document.getElementById('lookupId').value.trim();
+      const out = document.getElementById('lookup-output');
+      if (!id) {
+        out.textContent = 'Enter a transfer ID first.';
+        return;
+      }
+      const res = await fetch(`/api/transfers/${encodeURIComponent(id)}`);
+      const data = await res.json();
+      out.textContent = JSON.stringify({ status: res.status, data }, null, 2);
+    }
+
+    async function fetchJsonPreview(url, targetId) {
+      const out = document.getElementById(targetId);
+      const res = await fetch(url);
+      const data = await res.json();
+      out.textContent = JSON.stringify({ status: res.status, data }, null, 2);
+    }
+
+    document.getElementById('btn-phantom').addEventListener('click', connectPhantom);
+    document.getElementById('csvFile').addEventListener('change', (e) => importCsv(e.target.files[0]));
+    document.getElementById('btn-estimate').addEventListener('click', () => callEndpoint('/api/estimate', { forEstimate: true }));
+    document.getElementById('btn-create').addEventListener('click', () => callEndpoint('/api/transfers'));
+    document.getElementById('btn-lookup').addEventListener('click', lookupTransfer);
+    document.getElementById('btn-list-wh').addEventListener('click', () => fetchJsonPreview('/api/webhooks', 'wh-output'));
+    document.getElementById('btn-recent-wh').addEventListener('click', () => fetchJsonPreview('/api/webhooks/recent', 'wh-output'));
+
+    for (const id of ['myVolume', 'top3Volume', 'aggVolume', 'inTop3', 'strictDraft']) {
+      document.getElementById(id).addEventListener('input', refreshRoi);
+    }
+
+    loadHealth();
+    refreshRoi();
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "multihopper-opsroute-mvp",
+  "version": "0.1.0",
+  "description": "MultiHopper Build & Route Challenge MVP — OpsRoute treasury/payroll payout console, API client, webhook verifier, and ROI calculator",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.mjs",
+    "calc": "node src/calculator.mjs",
+    "test": "node --test test/multihopper.test.mjs"
+  }
+}
